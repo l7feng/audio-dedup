@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- 版本：见 `VERSION`（0.1.0；阶段三 GUI 与流式边导出已落地，未发版，见 `CHANGELOG.md` 的 Unreleased）。
+- 版本：见 `VERSION`（0.1.2；运行数据默认 workdir 已统一到 `D:\Apps\audiodedup\data`，变更见 `CHANGELOG.md`）。
 - 判定分层：L1 字节级（大小分组 + SHA256）；L2 音频级（FFmpeg 解码 48kHz 单声道 PCM 样本哈希 + 时长容差）；L3 感知近似（频带能量差指纹，高/中/低疑似分级，只报告不处置）。
 - 扫描目标：`E:\音效库-New`，全程只读。无永久删除路径；隔离处置在阶段三，须人类逐次确认。
 
@@ -21,6 +21,8 @@
 ```
 
 `scan` 选项：`--skip-l2`（只做 L1）、`--tolerance`（L2 时长预筛容差秒，默认 0.5）、`--ffmpeg/--ffprobe`。`l3` 选项：`--threshold`（疑似 BER 上限，默认 0.35）、`--workers`（解码线程，默认 4）、`--reset-edges`（清空已导出的边再重建；默认增量续跑）。复扫同一 workdir 增量复用未变化文件，坏文件按 mtime+size 进黑名单跳过。
+
+运行数据位置：GUI 默认 workdir 为 `D:\Apps\audiodedup\data`（索引 `index.sqlite3`、报告、`groups.json`、`edges.csv`、隔离区都在其下），可用 `--workdir` 或 `run-gui.ps1 -Workdir <目录>` 覆盖；CLI 的 `--workdir` 仍由调用时显式指定。程序目录不写用户数据。
 
 ## GUI 页面
 

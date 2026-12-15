@@ -54,7 +54,7 @@ from ..core import quarantine
 from . import data, theme
 from .widgets import PAD_TOP, TRACK_H, StatCard, WaveformWidget
 
-DEFAULT_WORKDIR = "D:/Ai-Files/Repos/audio-dedup/build/scan-20261109"
+DEFAULT_WORKDIR = "D:/Apps/audiodedup/data"
 
 # 列序常量：改造列结构时只改这里，避免魔法数字散落各处
 F_PLAY, F_CHECK, F_NAME, F_SIZE, F_DUR, F_BER, F_HINT, F_PATH = range(8)
@@ -199,7 +199,7 @@ class TaskRunner(QObject):
         self.finished.emit(code, label)
 
 
-APP_VERSION = "0.1.1"
+APP_VERSION = "0.1.3"
 
 
 class MainWindow(QMainWindow):

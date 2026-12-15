@@ -1,5 +1,5 @@
 param(
-    [string]$Workdir = "D:/Ai-Files/Repos/audio-dedup/build/scan-20261109",
+    [string]$Workdir = "D:/Apps/audiodedup/data",
     [string]$Ffmpeg = "ffmpeg"
 )
 $ErrorActionPreference = 'Stop'

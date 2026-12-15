@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3 (2026-12-15)
+
+- 运行数据根迁移：`D:/audiodedup/data` → `D:/Apps/audiodedup/data`（`gui/app.py::DEFAULT_WORKDIR`、`scripts/run-gui.ps1` 的 `-Workdir` 默认值同步改；`--workdir` / `-Workdir` 显式传参与环境变量覆盖机制不变）。旧目录当时只有空的 `data` 目录（0 文件 / 0 字节），已备份后删除，`D:/audiodedup` 不再存在。
+- 版本 0.1.3（`VERSION`、`gui/app.py::APP_VERSION`），重打包 `audio-dedup-v0.1.3`。
+## 0.1.2 (2026-12-15)
+
+
+- 运行数据统一：GUI 默认 workdir 由 `D:/Ai-Files/Repos/audio-dedup/build/scan-20261109` 改为 `D:/Apps/audiodedup/data`（`gui/app.py::DEFAULT_WORKDIR`），`scripts/run-gui.ps1` 的 `-Workdir` 默认值同步；`--workdir` / `-Workdir` 显式传参仍然生效，CLI 的 `--workdir` 仍为必填。
+- 版本 0.1.2（`VERSION`、`gui/app.py::APP_VERSION`），重新打包 `audio-dedup-v0.1.2`。
+- 旧默认 workdir 目录（`D:/Ai-Files/Repos/audio-dedup/build/scan-20261109`）在本机不存在，无可迁移的旧索引/报告数据。
+
 ## Unreleased
 
 - 流式边导出：`fingerprint.match()` 新增 `edge_sink(a, b, ber)`，每条 L3 相似边确认即落库，中断不丢已导出的边；`Store.append_l3_edge` 增量 upsert 保留更优 BER；`l3 --reset-edges` 才清空重建。
