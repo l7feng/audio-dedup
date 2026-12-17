@@ -11,8 +11,8 @@
 ## 怎么跑
 
 ```powershell
-.\build.ps1 setup   # 建 .venv、pip install -e .[dev]、写 requirements.lock
-.\build.ps1 test    # ruff + pytest
+.\scripts\build.ps1 setup   # 建 .venv、pip install -e .[dev]、写 requirements.lock
+.\scripts\build.ps1 test    # ruff + pytest
 .\.venv\Scripts\python -m audio_dedup.cli scan --root E:\音效库-New --workdir <索引与报告目录>
 .\.venv\Scripts\python -m audio_dedup.cli l3 --workdir <同上>        # L3 感知疑似（只读）
 .\.venv\Scripts\python -m audio_dedup.cli report --workdir <同上>   # 从索引重写报告
@@ -45,7 +45,7 @@
 
 数据源唯一为 workdir 下的 `groups.json`：由 `core/export.py` 生成，含三层分组、文件元数据、L3 相似边与疑似分级；`edges.csv` 是同一份边的可读清单。L3 分组完全从已导出的边重建，GUI 不重算指纹、不碰源音频。隔离＝同盘 rename＋manifest，恢复前逐个核验 SHA256；界面不提供任何永久删除路径。设计见 `docs/adr/0002-流式边导出与GUI数据契约.md`。
 
-打包：`.\build.ps1 package` 产出 `build/dist/audio-dedup-gui/audio-dedup-gui.exe`（onedir，含图标与 `assets/`；同一 exe 加 `--cli` 即分发 CLI 子命令）。
+打包：`.\scripts\build.ps1 package` 产出 `build/dist/audio-dedup-gui/audio-dedup-gui.exe`（onedir，含图标与 `assets/`；同一 exe 加 `--cli` 即分发 CLI 子命令）。
 
 ## 怎么验
 

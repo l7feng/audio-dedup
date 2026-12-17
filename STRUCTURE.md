@@ -10,9 +10,12 @@
 | `src/audio_dedup/gui/` | 开发 | PySide6 桌面界面，只读 `groups.json` | 指纹重算、自动处置、第二份分组真源 | 长期，随版本 |
 | `tests/` | 开发 | 经安装后包导入的测试 | 任何 `sys.path` 注入、测试数据大文件 | 长期，随版本 |
 | `docs/` | 全员 | 设计说明、`adr/` 决策记录 | 自动生成文档、构建产物 | 长期，随版本 |
-| `scripts/` | 工具链 | 可复用构建、校验、样本生成脚本 | 一次性实验脚本 | 长期，随版本 |
+| `scripts/` | 工具链 | 可复用构建、校验、样本生成脚本（含 `build.ps1` 入口） | 一次性实验脚本 | 长期，随版本 |
 | `build/` | 构建 | 可再生样本、报告试跑产物 | 任何手写内容 | 临时，可删可重建，git 忽略 |
+| `Temp/` | 临时 | 一次性产物、实验脚本、临时日志（仅占位 `.gitkeep`，不入库） | 任何长期依赖或手写源码 | 临时，git 忽略，可随时清空 |
 | `.venv/` | 运行时 | 本机虚拟环境 | 入库、进同步 | 临时，可删可重建，git 忽略 |
+
+根目录只放工程配置与文档（`pyproject.toml`、`requirements.lock`、`VERSION`、`README.md`、`CHANGELOG.md`、`STRUCTURE.md`、`env.md`、`.gitignore`），不新增零散脚本；入口与构建脚本放 `scripts/`，一次性产物放 `Temp/`。
 
 ## 落点路由表
 
@@ -25,7 +28,7 @@
 | 5 | 人要读的说明或决策？ | `docs/`；决策类固定 `docs/adr/` |
 | 6 | 配置？ | 默认值写代码常量；实值由 CLI 参数提供，不设配置文件 |
 | 7 | 第三方依赖？ | 只改 `pyproject.toml` 与 `requirements.lock` |
-| 8 | 可复用工具脚本？ | `scripts/`；一次性脚本放库外临时区，不入库 |
+| 8 | 可复用工具脚本？ | `scripts/`；一次性脚本/产物放 `Temp/`，不入库 |
 | 9 | 以上都不命中 | 停，补本表新行并写明「不放什么」，再落位 |
 
 ## 命名规则
@@ -44,7 +47,7 @@
 
 ## 校验方式
 
-- 干净 venv 中 `pip install -e .[dev]` 后跑 `pytest` 与 `ruff check`（`build.ps1 test` 一条入口）。
+- 干净 venv 中 `pip install -e .[dev]` 后跑 `pytest` 与 `ruff check`（`scripts/build.ps1 test` 一条入口）。
 - 布局规范当前无 CI/lint 强制，属未生效约定；阶段三打包前补目录白名单校验或显式记录偏差。
 
 ## 变更记录

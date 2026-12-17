@@ -13,7 +13,7 @@
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e .[dev]
 .\.venv\Scripts\python -m pip freeze --exclude-editable > requirements.lock
-.\build.ps1 test
+.\scripts\build.ps1 test
 ```
 
-或直接 `.\build.ps1 setup`（同效果）。`.venv/` 不入库、不进同步；FFmpeg 需另行安装（winget `Gyan.FFmpeg`）。
+或直接 `.\scripts\build.ps1 setup`（同效果）。`.venv/` 不入库、不进同步；FFmpeg 需另行安装（winget `Gyan.FFmpeg`）。

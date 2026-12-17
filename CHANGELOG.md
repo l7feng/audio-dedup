@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (2026-12-18)
+
+- 仓库根目录收口：`build.ps1` 移入 `scripts/build.ps1`（内部 `.venv`、`src`、`build` 等路径改为以仓库根为基准），README / env.md / STRUCTURE.md / `scripts/run-gui.ps1` 的引用同步；新增 `Temp/`（仅 `.gitkeep`，`.gitignore` 以 `Temp/*` + `!Temp/.gitkeep` 忽略），STRUCTURE.md 登记 `Temp/` 行与根目录约定。
+
 ## 0.1.3 (2026-12-15)
 
 - 运行数据根迁移：`D:/audiodedup/data` → `D:/Apps/audiodedup/data`（`gui/app.py::DEFAULT_WORKDIR`、`scripts/run-gui.ps1` 的 `-Workdir` 默认值同步改；`--workdir` / `-Workdir` 显式传参与环境变量覆盖机制不变）。旧目录当时只有空的 `data` 目录（0 文件 / 0 字节），已备份后删除，`D:/audiodedup` 不再存在。

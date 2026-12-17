@@ -3,9 +3,11 @@ param(
     [string]$Action = 'test'
 )
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+# 脚本位于 scripts\，仓库根为其上一级；.venv、src、build 等路径都以仓库根为准。
+$Root = Split-Path -Parent $PSScriptRoot
+Set-Location $Root
 
-$Py = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
+$Py = Join-Path $Root '.venv\Scripts\python.exe'
 
 if ($Action -eq 'setup') {
     if (-not (Test-Path $Py)) { python -m venv .venv }
@@ -22,8 +24,7 @@ if ($Action -eq 'gui') {
 }
 
 if ($Action -eq 'package') {
-    if (-not (Test-Path $Py)) { throw 'missing .venv, run: .\build.ps1 setup' }
-    $Root = $PSScriptRoot
+    if (-not (Test-Path $Py)) { throw 'missing .venv, run: .\scripts\build.ps1 setup' }
     $Icon = Join-Path $Root 'src\audio_dedup\gui\assets\app.ico'
     if (-not (Test-Path $Icon)) { throw "missing icon: $Icon" }
     # --specpath 会改变相对路径基准，数据文件与入口一律用绝对路径
@@ -51,7 +52,7 @@ if ($Action -eq 'package') {
     exit 0
 }
 
-if (-not (Test-Path $Py)) { throw 'missing .venv, run: .\build.ps1 setup' }
+if (-not (Test-Path $Py)) { throw 'missing .venv, run: .\scripts\build.ps1 setup' }
 & $Py -m ruff check src tests
 if ($LASTEXITCODE -ne 0) { throw 'ruff failed' }
 & $Py -m pytest
