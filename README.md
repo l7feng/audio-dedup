@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-- 版本：见 `VERSION`（0.1.2；运行数据默认 workdir 已统一到 `D:\Apps\audiodedup\data`，变更见 `CHANGELOG.md`）。
+- 版本：见 `VERSION`（0.1.3；运行数据默认 workdir 已统一到 `D:\Apps\audiodedup\data`，变更见 `CHANGELOG.md`）。
 - 判定分层：L1 字节级（大小分组 + SHA256）；L2 音频级（FFmpeg 解码 48kHz 单声道 PCM 样本哈希 + 时长容差）；L3 感知近似（频带能量差指纹，高/中/低疑似分级，只报告不处置）。
 - 扫描目标：`E:\音效库-New`，全程只读。无永久删除路径；隔离处置在阶段三，须人类逐次确认。
 
@@ -58,7 +58,7 @@
 - L3 已知边界：纯谐波素材召回弱、拉伸容忍约 ±3%、近静音不判；详见知识库项目 92《01-L3指纹选型实测》。
 - FFmpeg 为外部依赖（本机 9.0.1，见 `env.md`），不随仓分发；L2 缺失时显式报错退出。运行时依赖 numpy，GUI 另需 PySide6（`pip install -e .[gui]`），打包工具为 PyInstaller（`[dev]`）。
 - 压缩包（rar/zip）内的音频不在扫描范围；视频容器（mp4/webm）不算音频。
-- 本地仓，无远端；未建 GitHub 发布。LICENSE 未设（非公开仓）。
+- 远端：`https://github.com/l7feng/audio-dedup.git`（`origin/main`）。LICENSE 未设（非公开仓）。
 
 ## 元文件
 
