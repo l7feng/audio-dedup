@@ -18,7 +18,7 @@ from PySide6.QtCore import (
     QUrl,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QIcon, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
 
 from ..core import quarantine
 from . import data, theme
-from .widgets import PAD_TOP, TRACK_H, StatCard, WaveformWidget
+from .widgets import StatCard, StatStrip, WaveformWidget
 
 DEFAULT_WORKDIR = "D:/Apps/audiodedup/data"
 
@@ -207,6 +207,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("音频重复识别工具")
         self.resize(1560, 980)
+        self.setMinimumSize(1080, 680)
         self.setStyleSheet(theme.QSS)
         icon = _icon_path()
         if icon:
@@ -258,8 +259,15 @@ class MainWindow(QMainWindow):
         lay.addLayout(self._make_body(), 1)
         self.status = QStatusBar()
         self.setStatusBar(self.status)
-        self.status.addPermanentWidget(QLabel(f"音频重复识别工具 | v{APP_VERSION}"))
-        self.status.showMessage("就绪  ·  源库只读，任何处置都需逐次确认")
+        self.qdir_label = QLabel("隔离区：未设置")
+        self.qdir_label.setObjectName("Subtitle")
+        self.status.addPermanentWidget(self.qdir_label)
+        ver = QLabel(f"v{APP_VERSION}")
+        ver.setObjectName("Subtitle")
+        ver.setToolTip("F5 刷新 · Ctrl+F 搜索 · Ctrl+O 浏览索引目录 · 空格 试听 / 暂停")
+        self.status.addPermanentWidget(ver)
+        self.status.showMessage("就绪")
+        self._install_shortcuts()
 
     def _make_topbar(self):
         bar = QFrame()
@@ -275,17 +283,15 @@ class MainWindow(QMainWindow):
             if not pm.isNull():
                 brand.setPixmap(pm.scaledToHeight(34, Qt.SmoothTransformation))
         brand.setObjectName("Brand")
-        title = QLabel("音频重复识别工具")
-        title.setObjectName("Title")
-        tv = QVBoxLayout()
-        tv.setSpacing(0)
-        tv.addWidget(title)
+        if brand.pixmap() is None or brand.pixmap().isNull():
+            brand.setText("音频重复识别工具")
+            brand.setObjectName("Title")
+        brand.setToolTip(f"音频重复识别工具 v{APP_VERSION} · 源库只读，无永久删除")
         lay.addWidget(brand)
-        lay.addLayout(tv)
-        lay.addSpacing(14)
-        lay.addWidget(QLabel("工作目录"))
+        lay.addSpacing(16)
         self.workdir_edit = QLineEdit(self.workdir)
-        self.workdir_edit.setPlaceholderText("索引与报告所在目录（groups.json / index.sqlite3）")
+        self.workdir_edit.setPlaceholderText("索引工作目录（groups.json / index.sqlite3）")
+        self.workdir_edit.setToolTip("索引与报告所在目录，回车打开（Ctrl+O 浏览）")
         self.workdir_edit.returnPressed.connect(
             lambda: self.open_workdir(self.workdir_edit.text()))
         browse = QPushButton("浏览…")
@@ -293,36 +299,31 @@ class MainWindow(QMainWindow):
         open_btn = QPushButton("打开索引")
         open_btn.setObjectName("Primary")
         open_btn.clicked.connect(lambda: self.open_workdir(self.workdir_edit.text()))
-        badge = QLabel("源库只读 · 无永久删除")
-        badge.setObjectName("Badge")
         lay.addWidget(self.workdir_edit, 1)
         lay.addWidget(browse)
         lay.addWidget(open_btn)
-        lay.addWidget(badge)
         return bar
 
     def _make_stats(self):
         box = QWidget()
         lay = QHBoxLayout(box)
-        lay.setContentsMargins(16, 8, 16, 6)
-        lay.setSpacing(10)
+        lay.setContentsMargins(16, 12, 16, 0)
+        lay.setSpacing(0)
         # 只有「预计可释放」上金色：它是唯一的收益指标，其余保持中性
         self.card_files = StatCard("已索引文件")
         self.card_groups = StatCard("重复 / 疑似组")
         self.card_reclaim = StatCard("预计可释放", theme.ACCENT)
+        self.card_reclaim.setToolTip("保留建议：无损优先 → 码率优先 → 路径短优先")
         self.card_edges = StatCard("L3 相似边", theme.MUTED)
-        for card in (self.card_files, self.card_groups, self.card_reclaim, self.card_edges):
-            lay.addWidget(card)
-        lay.addStretch(1)
-        note = QLabel("保留建议：无损优先 → 码率优先 → 路径短优先")
-        note.setObjectName("Subtitle")
-        lay.addWidget(note)
+        self.stats_strip = StatStrip(
+            (self.card_files, self.card_groups, self.card_reclaim, self.card_edges))
+        lay.addWidget(self.stats_strip)
         return box
 
     def _make_toolbar(self):
         box = QWidget()
         outer = QVBoxLayout(box)
-        outer.setContentsMargins(16, 2, 16, 8)
+        outer.setContentsMargins(16, 12, 16, 12)
         outer.setSpacing(6)
 
         row1 = QHBoxLayout()
@@ -340,7 +341,7 @@ class MainWindow(QMainWindow):
         self.grade_combo.currentIndexChanged.connect(lambda _i: self._apply_filters())
         row1.addWidget(self.grade_combo)
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("搜索文件名 / 路径 / 组号…")
+        self.search_edit.setPlaceholderText("搜索文件名 / 路径 / 组号…  (Ctrl+F)")
         self.search_edit.textChanged.connect(lambda _t: self._search_timer.start())
         row1.addWidget(self.search_edit, 1)
         self.filter_label = QLabel("—")
@@ -357,6 +358,7 @@ class MainWindow(QMainWindow):
         self.btn_report = QPushButton("导出报告")
         self.btn_report.clicked.connect(self._export_report)
         self.btn_refresh = QPushButton("刷新数据")
+        self.btn_refresh.setToolTip("重新读取索引数据（F5）")
         self.btn_refresh.clicked.connect(self._reload)
         self.btn_select = QPushButton("勾选重复项")
         self.btn_select.clicked.connect(self._select_duplicates)
@@ -369,9 +371,6 @@ class MainWindow(QMainWindow):
                     self.btn_select, self.btn_quarantine, self.btn_restore):
             row2.addWidget(btn)
         row2.addStretch(1)
-        self.qdir_label = QLabel("隔离区：未设置")
-        self.qdir_label.setObjectName("Subtitle")
-        row2.addWidget(self.qdir_label)
         outer.addLayout(row2)
         return box
 
@@ -404,8 +403,9 @@ class MainWindow(QMainWindow):
         fv.setSpacing(6)
         frow = QHBoxLayout()
         frow.setSpacing(8)
-        fsec = QLabel("组内文件  ·  FILES（勾选要移入隔离区的非保留项）")
+        fsec = QLabel("组内文件")
         fsec.setObjectName("SectionTitle")
+        fsec.setToolTip("勾选要移入隔离区的非保留项")
         frow.addWidget(fsec)
         frow.addStretch(1)
         self.file_scope_label = QLabel("—")
@@ -415,7 +415,11 @@ class MainWindow(QMainWindow):
         self.file_table = QTableWidget(0, 8)
         self.file_table.setHorizontalHeaderLabels(
             ["▶", "隔离", "文件", "大小", "时长", "BER", "建议", "完整路径"])
-        self._setup_table(self.file_table, [40, 54, 170, 78, 68, 58, 72, 460])
+        self._setup_table(self.file_table, [36, 48, 200, 76, 64, 56, 64, 200])
+        fh = self.file_table.horizontalHeader()
+        fh.setSectionResizeMode(F_NAME, QHeaderView.Stretch)
+        fh.setSectionResizeMode(F_PATH, QHeaderView.Stretch)
+        self.file_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.file_table.setTextElideMode(Qt.ElideMiddle)
         self.file_table.itemChanged.connect(self._on_check_changed)
         self.file_table.itemSelectionChanged.connect(self._on_file_selected)
@@ -427,7 +431,7 @@ class MainWindow(QMainWindow):
         wv = QVBoxLayout(wave_panel)
         wv.setContentsMargins(0, 0, 0, 0)
         wv.setSpacing(6)
-        wsec = QLabel("波形对比 / 试听  ·  WAVEFORM & PREVIEW")
+        wsec = QLabel("波形对比 / 试听")
         wsec.setObjectName("SectionTitle")
         whead = QHBoxLayout()
         whead.setSpacing(8)
@@ -458,15 +462,16 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.log_view, "任务日志")
         self.tabs.addTab(self.detail_view, "组详情 / 相似边")
         right.addWidget(self.tabs)
-        right.setStretchFactor(0, 4)
-        right.setStretchFactor(1, 5)
+        right.setStretchFactor(0, 3)
+        right.setStretchFactor(1, 6)
         right.setStretchFactor(2, 2)
-        right.setSizes([360, 420, 120])
+        right.setSizes([300, 440, 150])
 
         splitter.addWidget(right)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
-        splitter.setSizes([440, 1080])
+        splitter.setSizes([400, 1120])
+        left.setMinimumWidth(330)
         outer.addWidget(splitter)
         return outer
 
@@ -477,13 +482,10 @@ class MainWindow(QMainWindow):
         lay.setSpacing(6)
         head = QHBoxLayout()
         head.setSpacing(6)
-        sec = QLabel("分组列表  ·  GROUPS")
+        sec = QLabel("分组列表")
         sec.setObjectName("SectionTitle")
         head.addWidget(sec)
         head.addStretch(1)
-        self.group_scope_label = QLabel("—")
-        self.group_scope_label.setObjectName("Subtitle")
-        head.addWidget(self.group_scope_label)
         self.btn_check_all = QPushButton("全选")
         self.btn_check_all.setObjectName("Ghost")
         self.btn_check_all.setFixedWidth(56)
@@ -499,7 +501,11 @@ class MainWindow(QMainWindow):
 
         self.group_table = QTableWidget(0, 5)
         self.group_table.setHorizontalHeaderLabels(["组", "层", "文件", "等级", "可释放"])
-        self._setup_table(self.group_table, [90, 60, 60, 80, 90], multi=True)
+        self._setup_table(self.group_table, [76, 44, 48, 64, 76], multi=True)
+        gh = self.group_table.horizontalHeader()
+        for i in range(self.group_table.columnCount()):
+            gh.setSectionResizeMode(i, QHeaderView.Stretch)
+        self.group_table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.group_table.itemSelectionChanged.connect(self._on_group_selected)
         lay.addWidget(self.group_table, 1)
 
@@ -518,7 +524,7 @@ class MainWindow(QMainWindow):
         lay.setSpacing(6)
         head = QHBoxLayout()
         head.setSpacing(6)
-        sec = QLabel("目录筛选  ·  FOLDERS")
+        sec = QLabel("目录筛选")
         sec.setObjectName("SectionTitle")
         head.addWidget(sec)
         head.addStretch(1)
@@ -588,7 +594,7 @@ class MainWindow(QMainWindow):
             bar.addWidget(btn)
         self.now_label = QLabel("未选择音频")
         self.now_label.setObjectName("Subtitle")
-        self.now_label.setMinimumWidth(180)
+        self.now_label.setMinimumWidth(72)
         bar.addWidget(self.now_label)
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setRange(0, 1000)
@@ -601,10 +607,39 @@ class MainWindow(QMainWindow):
         self.volume = QSlider(Qt.Horizontal)
         self.volume.setRange(0, 100)
         self.volume.setValue(80)
-        self.volume.setFixedWidth(90)
+        self.volume.setFixedWidth(72)
         self.volume.valueChanged.connect(lambda v: self.player.set_volume(v))
         bar.addWidget(self.volume)
         return bar
+
+    def _install_shortcuts(self):
+        """克制的快捷键：只绑定无副作用或本身已有确认的动作。"""
+        def bind(seq, slot):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.activated.connect(slot)
+            return sc
+        bind("Ctrl+F", lambda: (self.search_edit.setFocus(), self.search_edit.selectAll()))
+        bind("F5", self._reload)
+        bind("Ctrl+O", self._pick_workdir)
+        bind("Esc", self._escape)
+        sp = bind("Space", self._toggle_play)
+        sp.setContext(Qt.WindowShortcut)
+
+    def _escape(self):
+        if self.search_edit.text():
+            self.search_edit.clear()
+        elif self.dir_filter:
+            self._clear_dir_filter()
+
+    def _toggle_play(self):
+        focus = QApplication.focusWidget()
+        if isinstance(focus, (QLineEdit, QPlainTextEdit)):
+            return
+        if self.player.available and \
+                self.player._player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            self.player.pause()
+        else:
+            self._play_selected()
 
     # ---------------------------------------------------------------- 异步
 
@@ -713,7 +748,6 @@ class MainWindow(QMainWindow):
                     item.setForeground(QColor(data.grade_color(g["grade"])))
                 self.group_table.setItem(row, col, item)
         self._loading = False
-        self.group_scope_label.setText(f"{len(self.groups_view)} 组")
         self._sync_selection_after_fill()
 
     def _sync_selection_after_fill(self):
@@ -1048,11 +1082,12 @@ class MainWindow(QMainWindow):
         if index < 0:
             return
         bar = self.wave_scroll.verticalScrollBar()
-        top = PAD_TOP + index * TRACK_H
+        th = self.waveform.track_height()
+        top = self.waveform.plot_top() + index * th
         view_h = self.wave_scroll.viewport().height()
-        if top >= bar.value() and top + TRACK_H <= bar.value() + view_h:
+        if top >= bar.value() and top + th <= bar.value() + view_h:
             return  # 已经看得见就不动，避免跟着点选乱跳
-        target = top + TRACK_H // 2 - view_h // 2
+        target = top + th // 2 - view_h // 2
         bar.setValue(max(0, min(bar.maximum(), target)))
 
     def _update_wave_pos(self):

@@ -5,26 +5,27 @@
 """
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from . import theme
 
 LABEL_W = 238       # 左侧标签列宽
-TRACK_H = 34        # 单轨高度（压低以在一屏内容纳更多轨道）
+TRACK_H = 34        # 单轨最小高度（压低以在一屏内容纳更多轨道）
+TRACK_H_MAX = 104    # 单轨最大高度：轨道少时向上伸展铺满波形区，但不至于过高
 PAD_TOP = 24        # 顶部留出时间刻度
 PAD_BOTTOM = 10
 
 
 class StatCard(QFrame):
-    """顶栏统计卡片：数值 + 说明，可指定数值颜色。"""
+    """指标带中的一格：数值 + 说明，可指定数值颜色。多格由 StatStrip 用 1px 竖线串起。"""
 
     def __init__(self, label: str, color: str = theme.TEXT, parent=None):
         super().__init__(parent)
-        self.setObjectName("Card")
-        self.setMinimumWidth(148)
+        self.setObjectName("StatCell")
+        self.setMinimumWidth(120)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 9, 14, 9)
-        lay.setSpacing(1)
+        lay.setContentsMargins(16, 8, 16, 8)
+        lay.setSpacing(0)
         self.value = QLabel("—")
         self.value.setObjectName("StatValue")
         self.value.setStyleSheet(f"color: {color};")
@@ -38,6 +39,24 @@ class StatCard(QFrame):
 
     def set_color(self, color: str):
         self.value.setStyleSheet(f"color: {color};")
+
+
+class StatStrip(QFrame):
+    """一条紧凑指标带：若干 StatCard 等宽排布，中间 1px 竖线分隔。"""
+
+    def __init__(self, cards, parent=None):
+        super().__init__(parent)
+        self.setObjectName("StatStrip")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(0)
+        for i, card in enumerate(cards):
+            if i:
+                div = QFrame()
+                div.setObjectName("StatDivider")
+                div.setFixedWidth(1)
+                lay.addWidget(div)
+            lay.addWidget(card, 1)
 
 
 class WaveformWidget(QWidget):
@@ -59,7 +78,8 @@ class WaveformWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("Waveform")
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        # 纵向可伸展：轨道少时由外层滚动区把控件拉到视口高度，轨道随之增高铺满
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.MinimumExpanding)
         self.setMouseTracking(True)
         self._tracks = []
         self._active = -1
@@ -104,10 +124,19 @@ class WaveformWidget(QWidget):
     def track_count(self) -> int:
         return len(self._tracks)
 
+    def track_height(self) -> int:
+        """单轨高度：内容高度之外的剩余空间均分给各轨，上限 TRACK_H_MAX。"""
+        n = max(1, len(self._tracks))
+        avail = self.height() - PAD_TOP - PAD_BOTTOM
+        return max(TRACK_H, min(TRACK_H_MAX, avail // n))
+
+    @staticmethod
+    def plot_top() -> int:
+        return PAD_TOP
+
     def _relayout(self):
         need = PAD_TOP + max(1, len(self._tracks)) * TRACK_H + PAD_BOTTOM
         self.setMinimumHeight(need)
-        self.setFixedHeight(need)
         self.update()
 
     # ------------------------------------------------------------------ 几何
@@ -119,11 +148,12 @@ class WaveformWidget(QWidget):
         left = self._plot_left()
         return QRectF(left, PAD_TOP,
                       max(20.0, self.width() - left - 14),
-                      max(20.0, len(self._tracks) * TRACK_H))
+                      max(20.0, len(self._tracks) * self.track_height()))
 
     def _track_rect(self, index: int) -> QRectF:
         r = self._plot_rect()
-        return QRectF(r.left(), r.top() + index * TRACK_H, r.width(), TRACK_H)
+        h = self.track_height()
+        return QRectF(r.left(), r.top() + index * h, r.width(), h)
 
     def _x_of(self, seconds: float) -> float:
         r = self._plot_rect()
@@ -135,7 +165,7 @@ class WaveformWidget(QWidget):
         r = self._plot_rect()
         if not self._tracks or y < r.top():
             return -1
-        idx = int((y - r.top()) // TRACK_H)
+        idx = int((y - r.top()) // self.track_height())
         return idx if 0 <= idx < len(self._tracks) else -1
 
     def _seconds_at(self, x: float) -> float:
@@ -184,7 +214,7 @@ class WaveformWidget(QWidget):
     def paintEvent(self, _event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), QColor("#10141a"))
+        p.fillRect(self.rect(), QColor(theme.WAVE_BG))
 
         if not self._tracks:
             p.setPen(QColor(theme.MUTED))
@@ -220,7 +250,7 @@ class WaveformWidget(QWidget):
                     p.drawText(QRectF(x - w / 2, 4, w, 14), Qt.AlignCenter, text)
 
         # 竖向极淡网格
-        p.setPen(QPen(QColor("#1c232c"), 1, Qt.DashLine))
+        p.setPen(QPen(QColor(theme.WAVE_GRID), 1, Qt.DashLine))
         for frac in (0.25, 0.5, 0.75):
             x = r.left() + frac * r.width()
             p.drawLine(int(x), int(r.top()), int(x), int(r.bottom()))
@@ -230,18 +260,18 @@ class WaveformWidget(QWidget):
             active = i == self._active
             keep = bool(t.get("keep"))
             if active:
-                p.fillRect(QRectF(0, band.top(), self.width(), TRACK_H), QColor("#1f2733"))
-                p.setPen(QPen(QColor("#2f3946"), 1))
+                p.fillRect(QRectF(0, band.top(), self.width(), band.height()), QColor(theme.WAVE_ACTIVE_BG))
+                p.setPen(QPen(QColor(theme.WAVE_ACTIVE_LINE), 1))
                 p.drawLine(QPointF(0, band.top()), QPointF(self.width(), band.top()))
                 p.drawLine(QPointF(0, band.bottom()), QPointF(self.width(), band.bottom()))
-                p.fillRect(QRectF(0, band.top(), 4, TRACK_H), QColor(theme.ACCENT))
+                p.fillRect(QRectF(0, band.top(), 3, band.height()), QColor(theme.ACCENT))
 
             color = QColor(theme.TRACK_ACTIVE if active else theme.TRACK_IDLE)
 
             # 序号（活跃轨前加指针）
             p.setFont(mono)
             p.setPen(QColor(theme.ACCENT if active else theme.MUTED))
-            p.drawText(QRectF(14, band.top(), 20, TRACK_H),
+            p.drawText(QRectF(14, band.top(), 20, band.height()),
                        Qt.AlignVCenter | Qt.AlignLeft, f"{i + 1:02d}")
 
             # 保留项：文件名前的金色圆点
@@ -258,14 +288,14 @@ class WaveformWidget(QWidget):
             left = 46 if keep else 40
             avail = LABEL_W - left - 48
             p.setPen(QColor(theme.TEXT if (active or keep) else theme.TEXT_DIM))
-            p.drawText(QRectF(left, band.top(), avail, TRACK_H),
+            p.drawText(QRectF(left, band.top(), avail, band.height()),
                        Qt.AlignVCenter | Qt.AlignLeft,
                        fm.elidedText(label, Qt.ElideMiddle, avail))
 
             # 时长
             p.setFont(mono)
             p.setPen(QColor(theme.ACCENT if active else theme.MUTED))
-            p.drawText(QRectF(LABEL_W - 54, band.top(), 44, TRACK_H),
+            p.drawText(QRectF(LABEL_W - 54, band.top(), 44, band.height()),
                        Qt.AlignVCenter | Qt.AlignRight, _dur(t.get("duration")))
 
             mins, maxs = t.get("mins"), t.get("maxs")
@@ -276,12 +306,12 @@ class WaveformWidget(QWidget):
                 continue
             self._draw_envelope(p, band, mins, maxs, color, active)
 
-            p.setPen(QPen(QColor("#1b222b"), 1))
+            p.setPen(QPen(QColor(theme.WAVE_SEP), 1))
             p.drawLine(QPointF(band.left(), band.bottom()),
                        QPointF(band.right(), band.bottom()))
 
         if r.left() <= self._hover_x < r.right():
-            p.setPen(QPen(QColor("#3d4757"), 1, Qt.DashLine))
+            p.setPen(QPen(QColor(theme.WAVE_HOVER), 1, Qt.DashLine))
             p.drawLine(QPointF(self._hover_x, r.top()), QPointF(self._hover_x, r.bottom()))
 
         if self._duration > 0:
@@ -320,7 +350,7 @@ class WaveformWidget(QWidget):
         p.setPen(QPen(stroke, 1))
         p.setBrush(Qt.NoBrush)
         p.drawPolyline(QPolygonF(top))
-        p.setPen(QPen(QColor("#252c36"), 1))
+        p.setPen(QPen(QColor(theme.WAVE_CENTER), 1))
         p.drawLine(QPointF(band.left(), center), QPointF(band.right(), center))
 
 
